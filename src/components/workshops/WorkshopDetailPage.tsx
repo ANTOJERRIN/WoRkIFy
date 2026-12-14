@@ -14,6 +14,12 @@ import {
   ExternalLink
 } from 'lucide-react';
 
+function calendarTimestamp(value: string | null) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().replace(/[-:]|\.\d{3}/g, '');
+}
+
 export const WorkshopDetailPage: React.FC = () => {
   const {
     isLoggedIn,
@@ -76,18 +82,6 @@ export const WorkshopDetailPage: React.FC = () => {
     } catch { setShareError(true); }
   };
 
-  const handleAddToCalendar = () => {
-    if (!workshop || !workshop.startsAt) return;
-    const title = encodeURIComponent(workshop.title);
-    const details = encodeURIComponent(workshop.fullDescription);
-    const startIso = workshop.startsAt.replace(/[-:]/g, '').split('.')[0] + 'Z';
-    const endIso = workshop.endsAt
-      ? workshop.endsAt.replace(/[-:]/g, '').split('.')[0] + 'Z'
-      : startIso;
-    const gCalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startIso}/${endIso}&details=${details}&location=Google+Meet`;
-    window.open(gCalUrl, '_blank');
-  };
-
   if (!workshop && workshopsLoading) {
     return (
       <div role="status" className="w-full py-24 flex flex-col items-center justify-center text-center">
@@ -123,6 +117,17 @@ export const WorkshopDetailPage: React.FC = () => {
   }
 
   const dateFormatted = formatWorkshopDateIST(workshop.startsAt, workshop.endsAt);
+  const calendarStart = calendarTimestamp(workshop.startsAt);
+  const calendarEnd = calendarTimestamp(workshop.endsAt);
+  const calendarUrl = calendarStart && !isComingSoon
+    ? 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+      action: 'TEMPLATE',
+      text: workshop.title,
+      dates: `${calendarStart}/${calendarEnd ?? calendarStart}`,
+      details: workshop.fullDescription,
+      location: 'Google Meet',
+    })
+    : null;
 
   return (
     <div className="w-full py-10 md:py-16 bg-[#FAFAFC] dark:bg-[#070C1F] min-h-[calc(100vh-4rem)] transition-colors">
@@ -256,14 +261,16 @@ export const WorkshopDetailPage: React.FC = () => {
               </button>
             )}
 
-            {workshop.startsAt && !isComingSoon && (
-              <button
-                onClick={handleAddToCalendar}
+            {calendarUrl && (
+              <a
+                href={calendarUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl bg-white dark:bg-white/5 border border-[#DDE0E8] dark:border-white/10 text-[#070C1F] dark:text-white font-semibold text-sm hover:bg-[#F3F4F7] dark:hover:bg-white/10 transition-colors"
               >
                 <Calendar className="w-4 h-4 text-[#8B4CFF]" />
                 <span>Add to Google Calendar</span>
-              </button>
+              </a>
             )}
           </div>
 

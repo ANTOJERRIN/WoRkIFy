@@ -95,6 +95,17 @@ test('all public CTAs and workshop details work without a session', async ({ pag
   }
 });
 
+test('calendar export uses UTC for both Z and offset timestamps', async ({ page }) => {
+  await mockCatalog(page, [{ ...workshop, ends_at: '2099-10-20T20:30:00+05:30' }]);
+  await page.goto('/workshops/browser-fixture');
+  const calendar = page.getByRole('link', { name: 'Add to Google Calendar' });
+  await expect(calendar).toBeVisible();
+  const url = new URL((await calendar.getAttribute('href'))!);
+  expect(url.origin).toBe('https://calendar.google.com');
+  expect(url.searchParams.get('dates')).toBe('20991020T140000Z/20991020T150000Z');
+  expect(url.searchParams.get('text')).toBe(workshop.title);
+});
+
 test('coming-soon cards expose safe public details', async ({ page }) => {
   await mockCatalog(page, [{ ...workshop, status: 'coming_soon', starts_at: null, ends_at: null }]);
   await browse(page);
