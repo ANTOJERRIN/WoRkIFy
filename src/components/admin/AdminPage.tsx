@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { CalendarDays, CheckCircle2, Edit2, ExternalLink, Loader2, Plus, Shield, Users, Video, X } from 'lucide-react';
 import { useWorkify } from '../../context/WorkifyContext';
-import { createWorkshop, updateWorkshop, setWorkshopStatus, getAdminMeetUrl, setWorkshopMeetUrl, listWorkshopRegistrations, type WorkshopInput } from '../../api/admin';
+import { createWorkshop, updateWorkshop, setWorkshopStatus, getAdminMeetUrl, setWorkshopMeetUrl, listWorkshopRegistrations, downloadWorkshopAttendees, type WorkshopInput } from '../../api/admin';
 import { fromIST, toIST, validateWorkshop } from '../../domain/workshop';
 import { formatWorkshopDateIST } from '../../api/workshops';
 import { useModalDialog } from '../layout/useModalDialog';
@@ -104,7 +104,13 @@ export function AdminPage() {
         <div className="flex flex-wrap gap-4 text-xs font-semibold border-b border-[#DDE0E8] dark:border-white/10 pb-6 mb-6"><button disabled={busy || selected.status === 'cancelled'} onClick={() => changeStatus('cancelled')} className="text-red-600 disabled:opacity-40">Cancel workshop</button><button disabled={busy || selected.status === 'archived'} onClick={() => changeStatus('archived')} className="text-[#636875] dark:text-gray-400 disabled:opacity-40">Archive workshop</button></div>
         {detailsLoading ? <p role="status">Loading private workshop details…</p> : detailsError ? <div role="alert"><p className="text-sm text-red-600">{detailsError}</p><button onClick={() => setAttempt(n => n + 1)} className="text-sm text-[#2F6BFF] mt-3">Try again</button></div> : <>
           <form onSubmit={event => { event.preventDefault(); const request = detailGeneration.current; void mutate(() => setWorkshopMeetUrl(selected.id, meetUrl), 'Private meeting link saved.').then(() => { if (request !== detailGeneration.current) setNotice(null); }); }} className="mb-8"><label className="text-sm font-bold flex items-center gap-2" htmlFor="meet-url"><Video size={17} className="text-[#2F6BFF]" /> Private Google Meet link</label><input id="meet-url" type="url" className={fieldClass} placeholder="https://meet.google.com/abc-defg-hij" value={meetUrl} onChange={event => setMeetUrl(event.target.value)} disabled={busy} /><p className="text-xs leading-5 text-[#636875] dark:text-gray-400 mt-2 mb-4">Visible to the admin and eligible registered attendees. Leave empty to remove the link.</p><div className="flex items-center gap-5"><button className={primaryClass} disabled={busy}>{busy ? 'Saving…' : 'Save meeting link'}</button>{meetUrl && /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(meetUrl) && <a href={meetUrl} target="_blank" rel="noreferrer" className="inline-flex gap-2 items-center text-sm text-[#2F6BFF] font-semibold">Host session <ExternalLink size={14} /></a>}</div></form>
-          <div className="flex gap-2 items-center mb-4"><Users size={18} className="text-[#8B4CFF]" /><h3 className="font-bold">Registrations ({registrations.length})</h3></div>{!registrations.length ? <p className="text-sm text-[#636875] dark:text-gray-400">No one has registered for this workshop yet.</p> : <ul className="divide-y divide-[#DDE0E8] dark:divide-white/10">{registrations.map(row => <li key={row.id} className="py-3"><p className="font-semibold text-sm">{row.profile?.name || 'Member'}</p><p className="text-xs text-[#636875] dark:text-gray-400 break-all mt-1">{row.profile?.email || 'No contact details available'}</p></li>)}</ul>}
+          <div className="flex flex-wrap justify-between gap-3 items-center mb-4">
+            <h3 className="font-bold flex gap-2 items-center"><Users size={18} className="text-[#8B4CFF]" />Registrations ({registrations.length})</h3>
+            <button type="button" className="text-sm font-semibold text-[#2F6BFF] disabled:opacity-50" disabled={busy}
+              onClick={() => void mutate(() => downloadWorkshopAttendees(selected.id), 'Attendee CSV downloaded.')}>
+              Download attendees (CSV)
+            </button>
+          </div>{!registrations.length ? <p className="text-sm text-[#636875] dark:text-gray-400">No one has registered for this workshop yet.</p> : <ul className="divide-y divide-[#DDE0E8] dark:divide-white/10">{registrations.map(row => <li key={row.id} className="py-3"><p className="font-semibold text-sm">{row.profile?.name || 'Member'}</p><p className="text-xs text-[#636875] dark:text-gray-400 break-all mt-1">{row.profile?.email || 'No contact details available'}</p></li>)}</ul>}
         </>}
       </> : <p className="text-sm text-[#636875] dark:text-gray-400 py-16 text-center">Select a workshop to manage its session and registrations.</p>}</section>
     </div>

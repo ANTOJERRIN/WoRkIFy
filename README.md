@@ -7,7 +7,7 @@ private Google Meet links and view workshop registrations.
 
 ## Run locally
 
-Use Node 24 and run commands from the repository root:
+Use Node 24 and a stable Rust toolchain. Start the [Rust data API](#rust-data-api-and-attendee-export), then run the frontend commands from the repository root:
 
 ```powershell
 npm.cmd ci
@@ -41,8 +41,7 @@ wait for permission and deny access when the lookup fails. Login on a protected
 page keeps that destination. Login at `/login` opens the admin console for the
 owner and the dashboard for members. Unknown routes show a not-found page.
 
-Deploy static output from root `dist/` with an SPA fallback to `index.html` for
-application routes. No deployment provider has been configured in this change.
+The Rust service can serve the built `dist/` frontend and fall back to the app shell for direct navigation. Serve the frontend and `/api` from the same origin.
 
 ## Authentication and the single admin
 
@@ -97,3 +96,28 @@ npm.cmd run test:browser -- --workers=2
 Browser checks intercept Supabase HTTP requests; database checks use disposable
 PGlite PostgreSQL instances. Neither writes test workshops/accounts to Supabase.
 Fixtures are not evidence of cloud configuration or delivered email.
+
+## Rust data API and attendee export
+
+Use a Supabase publishable key for the Rust process. Set `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` to the same project used by the Vite settings. From the
+repository root, start Rust in a separate terminal before starting Vite:
+
+```sh
+cargo run --locked --manifest-path backend/rust/Cargo.toml
+```
+
+Vite proxies `/api` to port 4311 by default. Set `WORKIFY_BACKEND_URL` on the Vite
+process to use another address. In production run `npm run build` and start the
+compiled Rust binary from the repository root to serve the Vite build and API
+on one origin. Set `PORT` and optionally `WORKIFY_STATIC_DIR` on the server.
+Deploy the Rust service before switching traffic from a static-only host.
+The Dockerfile accepts the two public Vite settings as build arguments. Set
+the corresponding Rust settings at container runtime and publish its selected
+`PORT` (4311 by default).
+
+Rust serves application data through the existing Supabase row-level policies
+and uses the caller's access token for private operations. The browser SDK
+still handles authentication and avatar storage. The workshop admin can
+download a CSV containing attendee names, email addresses, and registration
+times from the workshop details view.

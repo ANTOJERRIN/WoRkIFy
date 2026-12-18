@@ -7,7 +7,7 @@ const token = `${Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('
 async function setup(page:Page, {admin=false,roleDelay=0,roleFail=false,loginFail=false,logoutFail=false}={}) {
   const requests: {path:string;method:string;body:Record<string,unknown>|null}[]=[];
   const workshops=[{...row}];
-  await page.route(`${base}/**`,async route=>{
+  await page.route(url => url.origin === base || url.pathname.startsWith('/api/rest/'),async route=>{
     const url=new URL(route.request().url());
     const path=url.pathname;
     const method=route.request().method();
@@ -18,18 +18,18 @@ async function setup(page:Page, {admin=false,roleDelay=0,roleFail=false,loginFai
     if(path==='/auth/v1/logout') return route.fulfill(logoutFail ? {status:500,json:{message:'test failure'}} : {status:204});
     if(path==='/auth/v1/signup') return route.fulfill({json:{...user,identities:[]}});
     if(path==='/auth/v1/recover') return route.fulfill({json:{}});
-    if(path==='/rest/v1/admin_users') {
+    if(path==='/api/rest/admin_users') {
       if(roleDelay) await new Promise(resolve=>setTimeout(resolve,roleDelay));
       return route.fulfill(roleFail ? {status:403,json:{message:'test role failure'}} : {json:admin ? [{user_id:owner}] : []});
     }
-    if(path==='/rest/v1/workshops') {
+    if(path==='/api/rest/workshops') {
       if(method==='POST') { const saved={...row,...body,id:'55555555-5555-4555-8555-555555555555'}; workshops.push(saved); return route.fulfill({json:saved}); }
       if(method==='PATCH') { const selected=workshops.find(workshop=>`eq.${workshop.id}`===url.searchParams.get('id'))!; Object.assign(selected,body); return route.fulfill({json:selected}); }
       return route.fulfill({json:workshops});
     }
-    if(path==='/rest/v1/profiles') return route.fulfill({json:{id:owner,name:'Test Member',email:user.email,skills:[]}});
-    if(path==='/rest/v1/registrations') return route.fulfill({json:[]});
-    if(path==='/rest/v1/workshop_links') return route.fulfill({json:method==='GET'?[]:{workshop_id:row.id}});
+    if(path==='/api/rest/profiles') return route.fulfill({json:{id:owner,name:'Test Member',email:user.email,skills:[]}});
+    if(path==='/api/rest/registrations') return route.fulfill({json:[]});
+    if(path==='/api/rest/workshop_links') return route.fulfill({json:method==='GET'?[]:{workshop_id:row.id}});
     return route.fulfill({status:404,json:{message:'Unexpected test request'}});
   });
   return requests;
@@ -85,7 +85,7 @@ test('member login preserves protected destination and ignores editable admin me
   await expect(page.getByRole('heading',{name:'Admin access only'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Create workshop',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Host',exact:true})).toHaveCount(0);
-  expect(requests.filter(request=>request.method==='POST'&&request.path.startsWith('/rest/'))).toEqual([]);
+  expect(requests.filter(request=>request.method==='POST'&&request.path.startsWith('/api/rest/'))).toEqual([]);
   await page.reload();
   await expect(page.getByRole('heading',{name:'Admin access only'})).toBeVisible();
 });
@@ -103,7 +103,7 @@ test('admin access waits for server permission, then supports creating and editi
   await dialog.getByRole('button',{name:'Create workshop',exact:true}).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'New fixture session',level:2})).toBeVisible();
-  const saved=requests.find(request=>request.path==='/rest/v1/workshops'&&request.method==='POST');
+  const saved=requests.find(request=>request.path==='/api/rest/workshops'&&request.method==='POST');
   expect(saved?.body).toMatchObject({slug:'new-fixture-session',status:'coming_soon',starts_at:null,ends_at:null});
   await page.screenshot({path:testInfo.outputPath('admin.png'),fullPage:true});
   await page.getByRole('button',{name:'Edit',exact:true}).click();
@@ -113,11 +113,23 @@ test('admin access waits for server permission, then supports creating and editi
   await editor.getByLabel('Ends at (IST)').fill('2099-10-20T20:30');
   await editor.getByRole('button',{name:'Save changes',exact:true}).click();
   await expect(editor).toHaveCount(0);
-  expect(requests.find(request=>request.path==='/rest/v1/workshops'&&request.method==='PATCH')?.body).toMatchObject({starts_at:'2099-10-20T14:00:00.000Z',ends_at:'2099-10-20T15:00:00.000Z',status:'open'});
+  expect(requests.find(request=>request.path==='/api/rest/workshops'&&request.method==='PATCH')?.body).toMatchObject({starts_at:'2099-10-20T14:00:00.000Z',ends_at:'2099-10-20T15:00:00.000Z',status:'open'});
   await page.getByLabel('Private Google Meet link').fill('https://meet.google.com/abc-defg-hij');
   await page.getByRole('button',{name:'Save meeting link',exact:true}).click();
   await expect(page.getByRole('status')).toContainText('Private meeting link saved');
-  expect(requests.find(request=>request.path==='/rest/v1/workshop_links'&&request.method==='POST')?.body).toMatchObject({meet_url:'https://meet.google.com/abc-defg-hij'});
+  expect(requests.find(request=>request.path==='/api/rest/workshop_links'&&request.method==='POST')?.body).toMatchObject({meet_url:'https://meet.google.com/abc-defg-hij'});
+});
+test('workshop admin downloads the selected attendee CSV with their session', async ({ page }) => {
+  await setup(page, { admin: true });
+  await page.route(`**/api/workshops/${row.id}/attendees.csv`, async route => {
+    expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
+    await route.fulfill({ status: 200, contentType: 'text/csv', body: 'Name,Email,Registered at\n' });
+  });
+  await page.goto('/admin');
+  await login(page);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download attendees (CSV)' }).click();
+  expect((await download).suggestedFilename()).toBe('workify-attendees.csv');
 });
 test('late admin permission results cannot restore controls after logout',async({page})=>{
   await setup(page,{admin:true,roleDelay:1500});

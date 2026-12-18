@@ -29,3 +29,5 @@ backend/supabase/.temp/
 *.njsproj
 *.sln
 *.sw?
+
+/backend/rust/target/
