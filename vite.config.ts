@@ -9,7 +9,11 @@ export default defineConfig(({ command, mode }) => {
   assertPublicBrowserKey(env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY)
   if (command === 'build') readPublicConfig(env)
 
+  const apiProxy = { '/api': process.env.WORKIFY_BACKEND_URL || 'http://127.0.0.1:4311' }
+
   return {
+    server: { proxy: apiProxy },
+    preview: { proxy: apiProxy },
     plugins: [
       tailwindcss(),
       react(),

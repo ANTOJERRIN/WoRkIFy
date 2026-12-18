@@ -72,3 +72,19 @@ export async function listWorkshopRegistrations(workshopId: string): Promise<Adm
       profile: profile ? { name: profile.name, email: profile.email, handle: profile.handle || '', linkedinUrl: profile.linkedin_url || '' } : null };
   });
 }
+
+export async function downloadWorkshopAttendees(workshopId: string): Promise<void> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session) throw new Error('Sign in to download attendees.');
+  const response = await fetch(`/api/workshops/${encodeURIComponent(workshopId)}/attendees.csv`, {
+    headers: { Authorization: `Bearer ${data.session.access_token}` },
+    signal: AbortSignal.timeout(60000),
+  });
+  if (!response.ok) throw new Error('Attendees could not be downloaded.');
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'workify-attendees.csv';
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

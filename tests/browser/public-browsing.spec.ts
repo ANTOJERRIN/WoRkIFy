@@ -11,9 +11,9 @@ const workshop = {
 
 async function mockCatalog(page: Page, rows = [workshop]) {
   const requests: string[] = [];
-  await page.route('https://workify-browser-test.supabase.co/**', async route => {
+  await page.route('**/api/rest/**', async route => {
     requests.push(route.request().url());
-    if (new URL(route.request().url()).pathname === '/rest/v1/workshops') {
+    if (new URL(route.request().url()).pathname === '/api/rest/workshops') {
       await route.fulfill({ json: rows });
     } else {
       await route.fulfill({ status: 401, json: { message: 'No test session' } });
@@ -85,7 +85,7 @@ test('all public CTAs and workshop details work without a session', async ({ pag
   await page.getByRole('dialog').getByRole('button', { name: 'Explore workshops', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Upcoming Workshops', exact: true })).toBeVisible();
-  expect(requests.every(url => new URL(url).pathname === '/rest/v1/workshops')).toBe(true);
+  expect(requests.every(url => new URL(url).pathname === '/api/rest/workshops')).toBe(true);
   expect(requests.length).toBe(beforeDetails);
   await page.screenshot({ path: testInfo.outputPath('public-catalog.png'), fullPage: true });
   for (const url of requests) {
@@ -134,7 +134,7 @@ test('loading and database failure remain distinct; retry recovers', async ({ pa
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   let fail = true;
-  await page.route('https://workify-browser-test.supabase.co/rest/v1/workshops**', async route => {
+  await page.route('**/api/rest/workshops**', async route => {
     await gate;
     await route.fulfill(fail
       ? { status: 403, json: { code: '42501', message: 'permission denied for table workshops' } }
@@ -161,7 +161,7 @@ test('public catalog is independent of rejected or pending session restoration',
     await page.getByRole('button', { name: 'Public navigation', exact: true }).click();
     await expect(page.getByRole('heading', { name: workshop.title, exact: true })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await page.unroute('https://workify-browser-test.supabase.co/**');
+    await page.unroute('**/api/rest/**');
   }
 });
 
@@ -192,7 +192,7 @@ test('stale dialogs close on public navigation and logout; private actions stay 
   await page.getByRole('button', { name: 'Open auth', exact: true }).click();
   await page.getByRole('button', { name: 'Logout', exact: true, includeHidden: true }).evaluate(button => (button as HTMLButtonElement).click());
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(requests.every(url => new URL(url).pathname === '/rest/v1/workshops')).toBe(true);
+  expect(requests.every(url => new URL(url).pathname === '/api/rest/workshops')).toBe(true);
 });
 
 test('missing workshop is distinct from a loading or database error', async ({ page }) => {

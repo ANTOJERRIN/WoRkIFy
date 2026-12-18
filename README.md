@@ -97,3 +97,28 @@ npm.cmd run test:browser -- --workers=2
 Browser checks intercept Supabase HTTP requests; database checks use disposable
 PGlite PostgreSQL instances. Neither writes test workshops/accounts to Supabase.
 Fixtures are not evidence of cloud configuration or delivered email.
+
+## Rust data API and attendee export
+
+Use a Supabase publishable key for the Rust process. Set `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` to the same project used by the Vite settings. From the
+repository root, start Rust in a separate terminal before starting Vite:
+
+```sh
+cargo run --locked --manifest-path backend/rust/Cargo.toml
+```
+
+Vite proxies `/api` to port 4311 by default. Set `WORKIFY_BACKEND_URL` on the Vite
+process to use another address. In production run `npm run build` and start the
+compiled Rust binary from the repository root to serve the Vite build and API
+on one origin. Set `PORT` and optionally `WORKIFY_STATIC_DIR` on the server.
+Deploy the Rust service before switching traffic from a static-only host.
+The Dockerfile accepts the two public Vite settings as build arguments. Set
+the corresponding Rust settings at container runtime and publish its selected
+`PORT` (4311 by default).
+
+Rust serves application data through the existing Supabase row-level policies
+and uses the caller's access token for private operations. The browser SDK
+still handles authentication and avatar storage. The workshop admin can
+download a CSV containing attendee names, email addresses, and registration
+times from the workshop details view.
