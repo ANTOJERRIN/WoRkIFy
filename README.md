@@ -121,3 +121,7 @@ and uses the caller's access token for private operations. The browser SDK
 still handles authentication and avatar storage. The workshop admin can
 download a CSV containing attendee names, email addresses, and registration
 times from the workshop details view.
+
+## Contributors
+
+- OpenAI Codex — contributed to the code in collaboration with the project owner.
