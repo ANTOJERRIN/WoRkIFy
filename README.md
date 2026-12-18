@@ -7,7 +7,7 @@ private Google Meet links and view workshop registrations.
 
 ## Run locally
 
-Use Node 24 and run commands from the repository root:
+Use Node 24 and a stable Rust toolchain. Start the [Rust data API](#rust-data-api-and-attendee-export), then run the frontend commands from the repository root:
 
 ```powershell
 npm.cmd ci
@@ -41,8 +41,7 @@ wait for permission and deny access when the lookup fails. Login on a protected
 page keeps that destination. Login at `/login` opens the admin console for the
 owner and the dashboard for members. Unknown routes show a not-found page.
 
-Deploy static output from root `dist/` with an SPA fallback to `index.html` for
-application routes. No deployment provider has been configured in this change.
+The Rust service can serve the built `dist/` frontend and fall back to the app shell for direct navigation. Serve the frontend and `/api` from the same origin.
 
 ## Authentication and the single admin
 
