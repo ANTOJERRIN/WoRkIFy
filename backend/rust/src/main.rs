@@ -155,6 +155,7 @@ async fn rest(
 
 #[derive(Deserialize)]
 struct Registration {
+    id: Uuid,
     user_id: Uuid,
     created_at: String,
 }
@@ -222,22 +223,25 @@ async fn export_attendees(
     let mut csv = csv::Writer::from_writer(Vec::new());
     csv.write_record(["Name", "Email", "Registered at"])
         .map_err(|_| UNAVAILABLE)?;
-    let mut offset = 0;
+    let mut cursor: Option<String> = None;
     loop {
-        let page = read_rows::<Registration>(
-            app.request(Method::GET, "registrations", Some(token))
-                .query(&[
-                    ("select", "user_id,created_at"),
-                    ("workshop_id", &workshop_filter),
-                    ("order", "created_at.desc,id.desc"),
-                    ("offset", &offset.to_string()),
-                    ("limit", &READ_BATCH.to_string()),
-                ]),
-        )
-        .await?;
-        if page.is_empty() {
-            break;
+        let mut request = app
+            .request(Method::GET, "registrations", Some(token))
+            .query(&[
+                ("select", "id,user_id,created_at"),
+                ("workshop_id", &workshop_filter),
+                ("order", "created_at.desc,id.desc"),
+                ("limit", &READ_BATCH.to_string()),
+            ]);
+        if let Some(filter) = &cursor {
+            request = request.query(&[("or", filter)]);
         }
+        let page = read_rows::<Registration>(request).await?;
+        let Some(last) = page.last() else { break };
+        cursor = Some(format!(
+            "(created_at.lt.{},and(created_at.eq.{},id.lt.{}))",
+            last.created_at, last.created_at, last.id
+        ));
         let ids = page
             .iter()
             .map(|row| row.user_id.to_string())
@@ -260,7 +264,6 @@ async fn export_attendees(
             ])
             .map_err(|_| UNAVAILABLE)?;
         }
-        offset += page.len();
     }
     let bytes = csv.into_inner().map_err(|_| UNAVAILABLE)?;
     Ok((
